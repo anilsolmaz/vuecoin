@@ -1,7 +1,15 @@
 require('dotenv').config({ path: __dirname + '/server/.env' });
 const express = require('express');
+const cookieParser = require('cookie-parser');
+const jwt = require('jsonwebtoken');
 const apiRouter = require('./server/routes');
 const worker = require('./server/worker');
+
+const JWT_SECRET = (process.env.JWT_SECRET || '').trim();
+if (!JWT_SECRET) {
+    console.error('FATAL: JWT_SECRET environment variable is required.');
+    process.exit(1);
+}
 
 const app = express();
 const http = require('http');
@@ -9,9 +17,21 @@ const server = http.createServer(app);
 const { Server } = require("socket.io");
 const cors = require('cors');
 
+const ALLOWED_ORIGINS = new Set([
+    'https://vuecoin.anilsolmaz.com',
+    'https://anilsolmaz.com',
+]);
+const corsOriginCheck = (origin, callback) => {
+    if (!origin || ALLOWED_ORIGINS.has(origin)) {
+        return callback(null, true);
+    }
+    return callback(null, false);
+};
+
 const io = new Server(server, {
     cors: {
-        origin: "*", // Allow all origins for dev
+        origin: corsOriginCheck,
+        credentials: true,
         methods: ["GET", "POST"]
     }
 });
@@ -49,14 +69,47 @@ if (process.env.NODE_ENV !== 'test') {
 // Setup Socket.IO and start worker (24/7)
 worker.setSocket(io);
 
-io.on('connection', (socket) => {
-    // Send available data immediately upon connection
-    if (CoinDataService.coinList && Object.keys(CoinDataService.coinList).length > 0) {
-        socket.emit('data_update', CoinDataService.coinList);
+io.use((socket, next) => {
+    try {
+        const cookieHeader = socket.handshake.headers.cookie || '';
+        let token = socket.handshake.auth?.token;
+
+        if (!token && cookieHeader) {
+            const match = cookieHeader.match(/as_auth_token=([^;]+)/);
+            if (match) token = match[1];
+        }
+
+        if (token) {
+            const decoded = jwt.verify(token, JWT_SECRET);
+            if (decoded && decoded.role === 'admin') {
+                socket.isAdmin = true;
+                socket.user = decoded;
+                return next();
+            }
+        }
+    } catch (e) {
+        socket.isAdmin = false;
     }
-    // Send available settings immediately upon connection
-    if (CoinDataService.settings) {
-        socket.emit('settings_update', CoinDataService.settings);
+    return next(new Error('Unauthorized'));
+});
+
+io.on('connection', (socket) => {
+    if (socket.isAdmin) {
+        socket.join('admin_subscribers');
+        console.log(`🔑 [Socket.IO] Admin socket authenticated: ${socket.id}`);
+
+        // Send full live data immediately to admin
+        if (CoinDataService.coinList && Object.keys(CoinDataService.coinList).length > 0) {
+            socket.emit('data_update', CoinDataService.coinList);
+        }
+        if (CoinDataService.settings) {
+            socket.emit('settings_update', CoinDataService.settings);
+        }
+    } else {
+        socket.join('guest_subscribers');
+        console.log(`👤 [Socket.IO] Guest socket connected: ${socket.id}`);
+        // Send empty/mock indication so client switches to interactive demo mode
+        socket.emit('demo_mode_required', { demo: true });
     }
 });
 
@@ -67,15 +120,10 @@ if (process.env.NODE_ENV !== 'test') {
 
 app.disable('x-powered-by');
 
-// Basic Security Headers
-app.use((req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('X-XSS-Protection', '1; mode=block');
-    next();
-});
+// Security headers (X-Content-Type-Options, X-Frame-Options, Referrer-Policy) are set by Nginx
 
-app.use(cors());
+app.use(cors({ origin: corsOriginCheck, credentials: true }));
+app.use(cookieParser());
 app.use(express.json({ limit: '200kb' }));
 
 const path = require('path');
@@ -90,9 +138,6 @@ const staticOptions = {
         }
     }
 };
-app.use(express.static(path.join(__dirname, 'client/dist'), staticOptions));
-app.use('/vuecoin', express.static(path.join(__dirname, 'client/dist'), staticOptions));
-
 app.use('/api', apiRouter);
 
 // Global Error Handler
@@ -101,6 +146,35 @@ app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     res.status(err.status || 500).json({ error: 'Internal server error' });
 });
+
+// Guard: If accessing on vuecoin subdomain and NOT authenticated as admin, redirect to GitHub Demo
+app.use((req, res, next) => {
+    const host = req.headers.host || '';
+    if (host.includes('vuecoin.anilsolmaz.com')) {
+        const token = req.cookies?.as_auth_token || 
+                      (req.headers.authorization && req.headers.authorization.split(' ')[1]);
+
+        let isValidAdmin = false;
+        if (token) {
+            try {
+                const decoded = jwt.verify(token, JWT_SECRET);
+                if (decoded && decoded.role === 'admin') {
+                    isValidAdmin = true;
+                }
+            } catch (e) {}
+        }
+
+        if (!isValidAdmin) {
+            // Unauthenticated visitors are immediately redirected to the GitHub Demo
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            return res.status(200).sendFile(path.join(__dirname, 'server/guest_portal.html'));
+        }
+    }
+    next();
+});
+
+app.use(express.static(path.join(__dirname, 'client/dist'), staticOptions));
+app.use('/vuecoin', express.static(path.join(__dirname, 'client/dist'), staticOptions));
 
 // Forward all other requests to the Vue app (for SPA routing)
 app.get('*', (req, res) => {
@@ -116,6 +190,9 @@ server.listen(PORT, () => {
     // Send startup notification
     if (process.env.NODE_ENV !== 'test') {
         const TelegramService = require('./server/services/TelegramService');
+        if (TelegramService.isPortfolioOnlyMode()) {
+            console.log('[TelegramService] 🔕 Portfolio-only mode active: non-portfolio Telegram alerts are suppressed.');
+        }
         TelegramService.broadcast('🚀 Server Started and Running!');
     }
 });

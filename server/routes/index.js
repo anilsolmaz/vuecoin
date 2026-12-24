@@ -6,10 +6,33 @@ const config = require('../configs/config.json');
 const f = require('../js/functions');
 
 const DataController = require('../controllers/DataController');
+const authRouter = require('./auth');
 
 // Unified Redis Service
 const client = require('../services/RedisService');
 const CoinDataService = require('../services/CoinDataService');
+
+// Auth Routes
+router.use('/auth', authRouter);
+
+// Strict API Guard: ALL non-auth API routes require a valid HttpOnly admin JWT
+const _jwtGuard = require('jsonwebtoken');
+router.use((req, res, next) => {
+    const secret = process.env.JWT_SECRET;
+    const token = req.cookies?.as_auth_token ||
+        (req.headers.authorization && req.headers.authorization.split(' ')[1]);
+    if (!secret || !token) {
+        return res.status(401).json({ error: 'Unauthorized. Operator SSO sign-in required.' });
+    }
+    try {
+        const decoded = _jwtGuard.verify(token, secret);
+        if (decoded && decoded.role === 'admin') {
+            req.adminUser = decoded;
+            return next();
+        }
+    } catch (e) {}
+    return res.status(401).json({ error: 'Unauthorized. Operator SSO sign-in required.' });
+});
 
 // Routes
 router.get('/test/', async (req, res, next) => {

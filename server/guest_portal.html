@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>VueCoin — Public Preview | anilsolmaz.com</title>
+  <meta name="description" content="Real-time cryptocurrency arbitrage monitor across 240+ pairs and 4 exchanges with sub-second Redis pub/sub and orderbook depth matching." />
+  <link rel="icon" href="https://anilsolmaz.com/favicon.svg?v=20261223e2" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F8FA;
+      --card: #FFFFFF;
+      --ink: #0F172A;
+      --ink-2: #475569;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --emerald: #059669;
+      --emerald-soft: #ECFDF5;
+      --blue: #2563EB;
+      --rose: #E11D48;
+      --shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 2.75rem 1.25rem 3.5rem;
+      display: grid;
+      grid-template-columns: 1.28fr 0.92fr;
+      gap: 2rem;
+      align-items: start;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid #A7F3D0;
+      margin-bottom: 1rem;
+    }
+    h1 {
+      font-size: clamp(1.9rem, 3.6vw, 2.55rem);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      margin-bottom: 0.75rem;
+    }
+    .lead {
+      font-size: 0.98rem;
+      color: var(--ink-2);
+      margin-bottom: 1.35rem;
+      max-width: 560px;
+    }
+    .demo-cta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 1.5rem;
+    }
+    .btn-demo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: var(--emerald);
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .btn-demo:hover { opacity: 0.92; }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink-2);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .btn-ghost:hover { border-color: #94A3B8; color: var(--ink); }
+    .preview-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.3rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.25rem;
+    }
+    .pv-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.85rem;
+      font-size: 12.5px;
+    }
+    .ticker-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+    .spread-bar {
+      display: flex;
+      height: 9px;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-top: 12px;
+      background: var(--border);
+    }
+    .spread-bar .bid { width: 58%; background: var(--emerald); }
+    .spread-bar .ask { width: 42%; background: var(--rose); }
+    .feat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    .feat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+    }
+    .feat strong { display: block; font-size: 12.5px; margin-bottom: 2px; }
+    .feat span { font-size: 11.5px; color: var(--muted); }
+    .auth-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.75rem;
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 64px;
+    }
+    .auth-card h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .auth-sub {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 1.25rem;
+    }
+    .label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+      margin-bottom: 5px;
+    }
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #CBD5E1;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 16px;
+      font-family: inherit;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    .err {
+      display: none;
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #B91C1C;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+    }
+    .btn {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      background: var(--ink);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { opacity: 0.9; }
+    .links-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .link-btn {
+      flex: 1;
+      text-align: center;
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .link-btn:hover { border-color: #94A3B8; color: var(--ink); }
+    @media (max-width: 860px) {
+      .wrap { grid-template-columns: 1fr; padding-top: 1.5rem; }
+      .auth-card { position: static; }
+      .feat-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <script defer src="https://anilsolmaz.com/ecosystem-bar.js?v=20261223e3" data-app="vuecoin" data-theme="light" data-auth-mode="standard" data-demo-url="https://anilsolmaz.com/demos/vuecoin/"></script>
+
+  <main class="wrap">
+    <section>
+      <div class="badge">● Public Showcase · Live WebSockets Protected</div>
+      <h1>VueCoin Platform</h1>
+      <p class="lead">
+        High-concurrency cryptocurrency arbitrage monitor scanning <strong>240+ pairs</strong> across 4 exchanges with sub-second Redis pub/sub streaming and orderbook depth matching. Explore the public sandbox or sign in to unlock live feeds.
+      </p>
+
+      <div class="demo-cta-bar">
+        <a href="https://anilsolmaz.com/demos/vuecoin/" target="_blank" rel="noopener" class="btn-demo">Open Interactive Public Demo ↗</a>
+        <a href="https://anilsolmaz.com" class="btn-ghost">← Back to anilsolmaz.com</a>
+      </div>
+
+      <div class="preview-card">
+        <div class="pv-head">
+          <strong>Sample Orderbook Spread Snapshot</strong>
+          <span style="color:var(--emerald);font-weight:600;font-family:'JetBrains Mono',monospace;font-size:11px;">&lt; 1.0s SYNC</span>
+        </div>
+        <div class="ticker-row"><span><strong>BTC / USDT</strong> · Binance → Paribu</span><span style="color:var(--emerald);font-weight:700;">+1.42% net</span></div>
+        <div class="ticker-row"><span><strong>ETH / TRY</strong> · BTCTurk → Binance</span><span style="color:var(--emerald);font-weight:700;">+0.89% net</span></div>
+        <div class="ticker-row"><span><strong>SOL / USDT</strong> · Multi-depth matched</span><span style="color:var(--muted);">+0.34% spread</span></div>
+        <div class="spread-bar"><span class="bid"></span><span class="ask"></span></div>
+      </div>
+
+      <div class="feat-grid">
+        <div class="feat">
+          <strong>Sub-Second Worker Loop</strong>
+          <span>Replaced sequential polling with parallel market workers cutting latency from ~10s to &lt;1s.</span>
+        </div>
+        <div class="feat">
+          <strong>Orderbook Depth Matching</strong>
+          <span>Evaluates executable volume across multi-level bids/asks rather than surface ticker prices.</span>
+        </div>
+        <div class="feat">
+          <strong>Redis 7 &amp; Socket.IO</strong>
+          <span>In-memory TTL state caching, resilient backoff queues, and live Vue 3 streaming.</span>
+        </div>
+        <div class="feat">
+          <strong>$100K+ Volume Facilitated</strong>
+          <span>Automated Telegram Bot alerts for high-ROI spreads and instant new exchange listings.</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="auth-card">
+      <h2>Operator Sign-In</h2>
+      <p class="auth-sub">Sign in with your <strong>anilsolmaz.com</strong> SSO account to unlock live WebSocket feeds and orderbooks.</p>
+      <div id="errBox" class="err"></div>
+      <form id="loginForm">
+        <label class="label" for="u">Username</label>
+        <input id="u" class="input" type="text" placeholder="admin" required autocomplete="username" />
+        <label class="label" for="p">Password</label>
+        <input id="p" class="input" type="password" placeholder="••••••••" required autocomplete="current-password" />
+        <button type="submit" id="submitBtn" class="btn">Sign In to Live Monitor</button>
+      </form>
+      <div class="links-row">
+        <a href="https://anilsolmaz.com" class="link-btn">← anilsolmaz.com</a>
+        <a href="https://github.com/anilsolmaz/vuecoin" target="_blank" rel="noopener" class="link-btn">GitHub Source ↗</a>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('errBox');
+      const btn = document.getElementById('submitBtn');
+      err.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            username: document.getElementById('u').value.trim(),
+            password: document.getElementById('p').value
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          try { localStorage.removeItem('as_auth_token'); } catch (ex) {}
+          window.location.reload();
+        } else {
+          err.textContent = data.error || 'Invalid credentials.';
+          err.style.display = 'block';
+          btn.disabled = false;
+          btn.textContent = 'Sign In to Live Monitor';
+        }
+      } catch (ex) {
+        err.textContent = 'Connection error. Please try again.';
+        err.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Sign In to Live Monitor';
+      }
+    });
+  </script>
+</body>
+</html>
